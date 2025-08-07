@@ -13,7 +13,8 @@
 <div class="row mb-3 align-items-end"> {# align-items-end: 행 내부 요소를 아래쪽에 정렬합니다. #}
     {# 검색 폼 영역: 데스크톱에서는 9/12 컬럼, 모바일에서는 12/12 컬럼 #}
     <div class="col-md-9 col-12">
-        <form action="{{ url_for('iris.results') }}" method="GET">
+        {# <form action="{{ url_for('iris.results') }}" method="GET"> #}
+        <form action="#" method="GET">
 <div class="row g-2 align-items-end">
     <div class="col-12 col-md-3">
         <input type="search" name="search" class="form-control"
@@ -59,6 +60,7 @@
     </div>
     {# "다운로드" 버튼 영역: 데스크톱에서는 3/12 컬럼, 모바일에서는 12/12 컬럼 #}
     <div class="col-md-3 col-12 mt-2 mt-md-0 d-grid d-md-block text-md-end">
+        {# <a href="{{ url_for('adminx.create_service') }}" class="btn btn-primary user-create-btn">서비스 생성</a> #}
         <a href="#" class="btn btn-primary user-create-btn">다운로드</a>
     </div>
 </div>
@@ -79,8 +81,7 @@
                             <th>추론시간</th>
                             <th>확인시간</th>
                             <th>동작</th>
-                            <th>수정</th>
-                            <th>삭제</th>
+                            <th>삭제</th> {# 삭제 컬럼 헤더 추가 #}           
                         </tr>
                     </thead>
                     <tbody>
@@ -101,13 +102,14 @@
                                 {% endif %}
                             </td>
                             <td>{{ result.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
-                            <td>
+                            <td>  {# 초기값 없음=None #}
                                 {% if result.confirmed_at %}
                                     {{ result.confirmed_at.strftime('%Y-%m-%d %H:%M:%S') }}
                                 {% else %}
                                     -
                                 {% endif %}
                             </td>
+                            {# 동일  {{ result.confirmed_at.strftime('%Y-%m-%d %H:%M:%S') if result.confirmed_at else "미확인" }}  #}
                             <td>
                                 {% if not result.confirm %}
                                     <form action="{{ url_for('iris.confirm_result', result_id=result.id) }}" method="POST" class="d-inline">
@@ -126,35 +128,23 @@
                                 {% endif %}
                             </td>
                             <td>
-                                {% if result.confirmed_class %}
-                                <form action="{{ url_for('iris.edit_confirmed_class', result_id=result.id) }}" method="POST" class="d-inline">
-                                    {{ form.csrf_token }}
-                                    <div class="input-group">
-                                        <select class="form-select form-select-sm" name="confirmed_class">
-                                            <option value="setosa" {% if result.confirmed_class == 'setosa' %}selected{% endif %}>setosa</option>
-                                            <option value="versicolor" {% if result.confirmed_class == 'versicolor' %}selected{% endif %}>versicolor</option>
-                                            <option value="virginica" {% if result.confirmed_class == 'virginica' %}selected{% endif %}>virginica</option>
-                                        </select>
-                                        <button type="submit" class="btn btn-sm btn-warning">수정</button>
-                                    </div>
-                                </form>
-                                {% endif %}
-                            </td>
-                            <td>
+                                {# 삭제 버튼 추가 #}
                                 <form action="{{ url_for('iris.delete_result', result_id=result.id) }}" method="POST" class="d-inline" onsubmit="return confirm('정말로 이 추론 결과를 삭제하시겠습니까?');">
-                                    {{ form.csrf_token }}
+                                    {{ form.csrf_token }} {# CSRF 토큰 추가 #}
                                     <button type="submit" class="btn btn-danger btn-sm">삭제</button>
                                 </form>
-                            </td>
+                            </td>           
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
 
+
 {# 페이지네이션 링크 #}
 <nav aria-label="Page navigation">
     <ul class="pagination justify-content-center">
+        {# '이전' 버튼: 이 부분은 이제 정확합니다. #}
         {% if pagination.has_prev %}
         <li class="page-item">
             <a class="page-link" href="{{ url_for('iris.results', page=pagination.prev_num, search=search_query, confirm=confirm_query, date_filter_type=date_filter_type, start_date=start_date, end_date=end_date) }}" aria-label="Previous">
@@ -166,17 +156,22 @@
             <span class="page-link">&laquo;</span>
         </li>
         {% endif %}
+
+        {# 페이지 번호들: 이 부분을 수정해야 합니다. #}
         {% for p in pagination.iter_pages() %}
             {% if p %}
                 {% if p == pagination.page %}
                 <li class="page-item active" aria-current="page"><span class="page-link">{{ p }}</span></li>
                 {% else %}
+                {# 'page=pagination.prev_num' 이 제거된 올바른 코드 #}
                 <li class="page-item"><a class="page-link" href="{{ url_for('iris.results', page=p, search=search_query, confirm=confirm_query, date_filter_type=date_filter_type, start_date=start_date, end_date=end_date) }}">{{ p }}</a></li>
                 {% endif %}
             {% else %}
                 <li class="page-item disabled"><span class="page-link">...</span></li>
             {% endif %}
         {% endfor %}
+
+        {# '다음' 버튼: 이 부분은 이제 정확합니다. #}
         {% if pagination.has_next %}
         <li class="page-item">
             <a class="page-link" href="{{ url_for('iris.results', page=pagination.next_num, search=search_query, confirm=confirm_query, date_filter_type=date_filter_type, start_date=start_date, end_date=end_date) }}" aria-label="Next">

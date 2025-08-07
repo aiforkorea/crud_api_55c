@@ -233,7 +233,6 @@ def results():
 
     # 템플릿으로 전달할 editing_id를 쿼리 파라미터에서 가져옵니다.
     editing_id = request.args.get('editing_id', type=int)
-    print(f"editing_id:{editing_id}")
 
     # 기본 쿼리 (현재 사용자의 결과만)
     query = IrisResult.query.filter_by(user_id=current_user.id)
@@ -636,3 +635,21 @@ def update_confirm():
 
     # 확인 페이지로 리다이렉트합니다.
     return redirect(url_for('iris.confirms'))
+"""
+윈도우 CMD
+curl -X POST "http://localhost:5000/iris/api/predict" -H "Content-Type: application/json" -H "X-API-Key: your_api_key" -d "{\"sepal_length\":6.0,\"sepal_width\":3.5,\"petal_length\":4.5,\"petal_width\":1.5}"
+윈도우 파워쉘
+$headers = @{
+    "Content-Type" = "application/json"
+    "X-API-Key" = "your_api_key"
+}
+
+$body = @{
+    sepal_length = 6.0
+    sepal_width = 3.5
+    petal_length = 4.5
+    petal_width = 1.5
+} | ConvertTo-Json
+
+Invoke-RestMethod -Uri "http://localhost:5000/iris/api/predict" -Method Post -Headers $headers -Body $body
+"""

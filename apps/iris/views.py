@@ -231,6 +231,10 @@ def results():
     end_date_str = request.args.get('end_date', '', type=str)
     page = request.args.get('page', 1, type=int)
 
+    # 템플릿으로 전달할 editing_id를 쿼리 파라미터에서 가져옵니다.
+    editing_id = request.args.get('editing_id', type=int)
+    print(f"editing_id:{editing_id}")
+
     # 기본 쿼리 (현재 사용자의 결과만)
     query = IrisResult.query.filter_by(user_id=current_user.id)
     
@@ -271,7 +275,8 @@ def results():
             confirm_query=confirm_query,
             date_filter_type=date_filter_type,
             start_date=start_date_str,
-            end_date=end_date_str
+            end_date=end_date_str,
+            editing_id=editing_id # editing_id를 템플릿에 전달
         )
 
     # 검색어(예측, 확인 품종)
@@ -356,7 +361,7 @@ def confirm_result(result_id):
             new_usage_log = UsageLog(
                 user_id=recent_log.user_id,       # recent_log와 동일
                 service_id=recent_log.service_id, # recent_log와 동일
-                api_key_id=recent_log.service_id, # recent_log와 동일
+                api_key_id=recent_log.api_key_id, # recent_log와 동일
                 endpoint=request.path,            # iris.confirm_result, iris/confirm_result/(result_id를 문자로 표시)
                 usage_type=UsageType.WEB_UI,
                 log_status='추론확인',             # 추론 -> 추론확인 -> (추론확인한 것을)수정 -> 추론삭제
@@ -379,6 +384,51 @@ def confirm_result(result_id):
     else:
         flash('유효하지 않은 품종입니다.', 'danger')
 
+    return redirect(url_for('iris.results'))
+
+# 수정 버튼 클릭 시 호출될 라우트
+@iris.route('/edit_confirmed_class/<int:result_id>', methods=['POST'])
+@login_required
+def edit_confirmed_class(result_id):
+    form = EmptyForm() # EmptyForm 객체를 생성합니다.
+    if form.validate_on_submit(): # CSRF 토큰을 포함한 폼 제출이 유효한지 확인합니다.
+        result = IrisResult.query.get_or_404(result_id)
+        if result.user_id != current_user.id:
+            abort(403)
+
+        confirmed_class = request.form.get('confirmed_class')
+        if confirmed_class in ['setosa', 'versicolor', 'virginica']:
+            try:
+                result.confirmed_class = confirmed_class
+                result.confirmed_at = datetime.now()
+                db.session.commit()
+
+                # 로그 기록 추가 (선택 사항)
+                # 기존 로그를 수정하거나, 새로운 로그를 추가할 수 있습니다.
+                # 여기서는 새로운 로그를 추가하는 로직을 예시로 둡니다.
+                recent_log = UsageLog.query.filter_by(prediction_result_id=result.id).order_by(desc(UsageLog.timestamp)).first()
+                if recent_log:
+                    new_usage_log = UsageLog(
+                        user_id=recent_log.user_id,
+                        service_id=recent_log.service_id,
+                        api_key_id=recent_log.api_key_id,
+                        endpoint=request.path,
+                        usage_type=UsageType.WEB_UI,
+                        log_status='추론수정',  # 수정된 상태로 로그 기록
+                        inference_timestamp=recent_log.inference_timestamp,
+                        remote_addr=request.remote_addr,
+                        response_status_code=200,
+                        prediction_result_id=result.id
+                    )
+                    db.session.add(new_usage_log)
+                    db.session.commit()
+            
+                flash('확인 품종이 성공적으로 수정되었습니다.', 'success')
+            except Exception as e:
+                db.session.rollback()
+                flash(f'수정 중 오류가 발생했습니다: {e}', 'danger')
+        else:
+            flash('유효하지 않은 품종입니다.', 'danger')
     return redirect(url_for('iris.results'))
 
 @iris.route('/delete_result/<int:result_id>', methods=['POST'])
@@ -586,21 +636,3 @@ def update_confirm():
 
     # 확인 페이지로 리다이렉트합니다.
     return redirect(url_for('iris.confirms'))
-"""
-윈도우 CMD
-curl -X POST "http://localhost:5000/iris/api/predict" -H "Content-Type: application/json" -H "X-API-Key: your_api_key" -d "{\"sepal_length\":6.0,\"sepal_width\":3.5,\"petal_length\":4.5,\"petal_width\":1.5}"
-윈도우 파워쉘
-$headers = @{
-    "Content-Type" = "application/json"
-    "X-API-Key" = "your_api_key"
-}
-
-$body = @{
-    sepal_length = 6.0
-    sepal_width = 3.5
-    petal_length = 4.5
-    petal_width = 1.5
-} | ConvertTo-Json
-
-Invoke-RestMethod -Uri "http://localhost:5000/iris/api/predict" -Method Post -Headers $headers -Body $body
-"""
